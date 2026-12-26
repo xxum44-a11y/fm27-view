@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko" data-locked>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FM27 Analyzer</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mobile.css"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b131b"><script src="static.js"></script><script src="app.js" defer></script></head>
+<body>
+<header><div class="brand"><span class="mark">27</span><div><h1>FM27 Analyzer</h1><p>구단 기록실 <span class="version">개발판 0.64.0</span></p></div></div><a class="export" href="/api/export/diagnostics" download>연결 진단 내보내기 ↗</a></header>
+<main>
+<section class="panel connection compact"><div class="section-head"><div><h3>게임 연결 확인</h3><p>게임 연결·전체 수집은 연결 확인 후 1군·전술·U21·U18·U19·B팀·경기 일정·순위표·이적 기록·구단 정보를 차례로 수집합니다(구단에 없는 선수단은 건너뜁니다). 각 탭의 버튼으로 개별 수집도 할 수 있습니다.</p></div><div class="actions"><button id="collect-all">게임 연결·전체 수집</button><button id="probe" class="secondary">연결만 확인</button></div></div><p id="message" class="notice" role="status" aria-live="polite">저장 자료를 불러오는 중입니다.</p><div class="file-picker"><p id="full-auto" class="muted" role="status" aria-live="polite">경기 후 자동 수집 상태를 확인하는 중입니다.</p><button id="full-auto-toggle" class="secondary">경기 후 자동 수집 끄기</button></div><dl class="facts"><div><dt>마지막 확인</dt><dd id="checked">—</dd></div><div><dt>게임 빌드</dt><dd id="build">—</dd></div><div><dt>읽은 구성 요소</dt><dd id="modules">—</dd></div><div><dt>수집 방식</dt><dd>우리 경기 후 자동 · 버튼으로 직접</dd></div></dl></section>
+<section class="panel file-bar"><div class="file-picker"><label for="file-select">저장 파일</label><select id="file-select" disabled><option value="">아직 저장한 명단이 없습니다</option></select><button id="reload" class="secondary">저장 자료 새로고침</button></div>
+<p id="archive-notice" class="muted" role="status" aria-live="polite">파일 선택과 새로고침은 게임을 읽지 않습니다.</p><p id="match-missing" class="notice warning" role="status" hidden></p></section>
+<section class="panel"><div class="section-head"><div><h3>GPT 분석용 내보내기</h3><p>선택한 파일의 저장 자료를 다운로드합니다. 게임을 다시 읽거나 외부로 전송하지 않습니다.</p></div><div class="file-picker"><label for="gpt-season">시즌</label><select id="gpt-season" disabled><option value="all">전체 시즌</option></select><button id="gpt-full" disabled>GPT용 전체 ZIP</button><button id="gpt-light" class="secondary" disabled>경량 JSON</button></div></div><p id="gpt-message" class="muted" role="status" aria-live="polite">전체 ZIP: 선수단 상세·시즌 통계·경기 기록·패스맵·일정·순위표·전술·이적 기록. 경량 JSON: 주요 기록·패스맵·이적 기록 중심. 선수단·전술은 수집 당시 자료입니다.</p></section>
+<nav class="main-tabs" role="tablist" aria-label="메뉴"><button id="tab-roster" class="tab selected" role="tab">선수단</button><button id="tab-season" class="tab" role="tab">선수 통계</button><button id="tab-fixtures" class="tab" role="tab">경기 일정</button><button id="tab-league" class="tab" role="tab">순위표</button><button id="tab-tactics" class="tab" role="tab">전술</button><button id="tab-matches" class="tab" role="tab">경기 기록</button><button id="tab-transfers" class="tab" role="tab">이적 기록</button><button id="tab-club" class="tab" role="tab">구단 정보</button><button id="tab-players" class="tab" role="tab">선수 검색</button><button id="tab-live" class="tab" role="tab">실시간 경기</button><button id="tab-analysis" class="tab" role="tab">경기 분석</button><button id="tab-ai" class="tab" role="tab">AI 분석</button></nav>
+<section id="panel-roster" class="panel roster-panel" role="tabpanel" aria-labelledby="tab-roster">
+<div class="section-head"><div><p class="eyebrow">FIRST TEAM · FILE ARCHIVE</p><h3>파일별 선수단</h3><p>명단·국적·나이·신장·선수단 지위·몸값 예상치·공개 능력치 47개·포지션 숙련도·주급·계약을 저장합니다. 선수를 클릭하면 상세 창이 열립니다.</p></div><button id="roster">현재 파일의 1군 상세 수집·저장</button></div>
+<div class="squad-tabs" role="group" aria-label="선수단"><button id="squad-first" class="secondary selected">1군</button><button id="squad-u21" class="secondary">U21</button><button id="squad-u18" class="secondary">U18</button><button id="squad-u19" class="secondary">U19</button><button id="squad-b" class="secondary">B팀</button></div>
+<div class="file-picker"><label for="roster-season">시즌</label><select id="roster-season" disabled><option value="">최신 수집본</option></select></div>
+<p id="fresh-roster" class="muted" role="status" hidden></p>
+<p id="roster-message" class="notice" role="status" aria-live="polite">파일별로 저장한 명단이 아직 없습니다.</p>
+<dl class="facts"><div><dt>저장 이름</dt><dd id="save-label">—</dd></div><div><dt>감독</dt><dd id="manager">—</dd></div><div><dt>구단</dt><dd id="club">—</dd></div><div><dt>저장 인원</dt><dd id="roster-count">—</dd></div></dl>
+<div class="table-wrap roster-table"><table><thead><tr><th>선수</th><th>게임 내부 ID</th><th>포지션</th><th>나이</th><th title="현재 능력 (1–200)">CA</th><th title="잠재력 (1–200)">PA</th><th>컨디션</th><th>경기력</th><th>피로도</th><th>신장</th><th>주급</th><th>계약·임대 종료일</th><th>능력치</th><th>계약 구분</th><th>국적</th><th>선수단 지위</th><th>몸값 예상치</th><th>부상</th><th>예상 복귀일</th><th>참조 대조</th></tr></thead><tbody id="roster-rows"></tbody></table></div>
+<details class="sub-details"><summary>파일 경로·수집 시각·표시 기준</summary><dl class="native-path"><dt>수집 당시 메모리에서 읽은 파일 경로</dt><dd id="native-save-path">—</dd></dl><p class="muted" id="native-path-status">저장된 파일의 자료를 표시합니다.</p><p class="muted" id="roster-time">이전 수집본은 갱신 후에도 보관합니다.</p>
+<p class="muted roster-note">선수 상세는 저장 자료를 표시합니다. 프로필을 열지 않아도 수집할 수 있습니다. 주급과 단일 몸값 예상치는 원본 GBP를 보존하고 1 GBP = 1,837.825원, 만원 미만 버림으로 표시합니다. 몸값은 게임의 표시 범위와 별개인 내부 단일 추정값입니다. 선수단 지위는 현재 팀 계약의 합의된 출전 시간이며 미검증 코드는 미확인으로 표시합니다. 임대영입은 임대계약 주급·종료일을 표시하며 부담 비율·월 임대료는 별도 검증 대상입니다. 포지션 목록은 숙련도 15 이상입니다. 이전 수집본의 미수집 항목은 —로 표시합니다.</p></details>
+</section>
+<section id="panel-season" class="panel" role="tabpanel" aria-labelledby="tab-season" hidden><div class="section-head"><div><p class="eyebrow">PLAYER SEASON</p><h3>선수 통계</h3><p>선수단 탭에서 고른 선수단(1군·U21·U18·U19·B팀)의 시즌별 최신 기록을 표시합니다.</p></div></div>
+<div class="file-picker"><label for="season-select">시즌</label><select id="season-select" disabled></select><label for="season-scope">집계 범위</label><select id="season-scope"><option value="league">리그</option><option value="domestic_cups">국내 컵 합계</option><option value="continental">대륙 대회 합계</option><option value="season_total">시즌 공식전 전체</option><option value="friendlies">친선·기념</option></select><label for="season-player">선수</label><select id="season-player" disabled></select></div>
+<p id="fresh-season" class="muted" role="status" hidden></p>
+<p id="season-message" class="muted">아직 저장된 시즌 통계가 없습니다.</p><dl id="season-fields" class="attribute-grid"></dl><p class="muted">시즌은 게임 날짜의 6월 15일 경계를 기준으로 추정합니다. 다른 리그의 시즌 달력은 다를 수 있습니다. 공식전 집계 범위는 검증 중이며, 원본이 없는 항목은 미확인으로 표시합니다.</p></section>
+<section id="panel-fixtures" class="panel fixture-panel" role="tabpanel" aria-labelledby="tab-fixtures" hidden><div class="section-head"><div><p class="eyebrow">FIRST TEAM · FIXTURES</p><h3>경기 일정·결과</h3><p>게임의 경기 기록 테이블에서 1군 일정과 결과를 읽어 파일별로 저장합니다. 리그 순위표도 함께 저장합니다.</p></div><button id="fixtures">현재 파일의 경기 일정 수집·저장</button></div>
+<div class="file-picker"><label for="fixture-season">시즌</label><select id="fixture-season" disabled></select><label for="fixture-comp">대회</label><select id="fixture-comp" disabled></select></div>
+<p id="fixture-message" class="muted" role="status" aria-live="polite">저장된 경기 일정이 없습니다.</p>
+<div class="table-wrap fixture-table"><table><thead><tr><th>날짜</th><th>시각</th><th>상대</th><th>장소</th><th>결과</th><th>스코어</th><th>대회</th><th>득점 기록</th></tr></thead><tbody id="fixture-rows"></tbody></table></div>
+<p class="muted">스코어는 게임 화면처럼 홈-원정 순서이며 연장·승부차기를 함께 표시합니다. 시즌은 경기 날짜의 6월 15일 경계로 추정합니다. 상대는 게임 화면의 짧은 구단명, 대회에는 단계·라운드명을 함께 표시합니다. 0.12.0 수집본은 정식 구단명만 있으며 다시 수집하면 갱신됩니다.</p></section>
+<section id="panel-league" class="panel fixture-panel" role="tabpanel" aria-labelledby="tab-league" hidden><div class="section-head"><div><p class="eyebrow">COMPETITION · STANDINGS</p><h3>대회 순위표</h3><p>경기 일정 수집 시 참가 대회의 순위표를 함께 저장합니다. 게임의 순서와 성적을 그대로 표시하며, 대회 선택은 저장 자료만 조회합니다.</p></div></div>
+<div class="file-picker"><label for="league-comp">대회</label><select id="league-comp" disabled></select></div>
+<p id="league-message" class="muted" role="status" aria-live="polite">저장된 리그 결과가 없습니다.</p>
+<div class="table-wrap league-table"><table><thead><tr><th>순위</th><th>구단</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득점</th><th>실점</th><th>득실</th><th>승점</th></tr></thead><tbody id="league-rows"></tbody></table></div>
+<p class="muted">기본 대회는 이번 시즌(6월 15일 경계 추정) 1군 경기가 가장 많은 대회입니다. 수집된 다른 대회의 순위표도 위에서 선택할 수 있습니다. 게임이 계산한 순서와 동률 규칙을 유지합니다. 0.13.0 수집본은 경기 결과로 계산한 값이며 동률은 = 로 표시됩니다.</p></section>
+<section id="panel-tactics" class="panel" role="tabpanel" aria-labelledby="tab-tactics" hidden>
+<div class="section-head"><div><p class="eyebrow">FIRST TEAM · TACTICS</p><h3>우리 팀 전술</h3><p>현재 1군에 연결된 전술과 게임의 선택 슬롯을 읽어 파일별로 보관합니다.</p></div><button id="tactics">게임에서 전술 불러오기·저장</button></div>
+<p id="tactic-message" class="muted" role="status" aria-live="polite">저장된 전술이 없습니다.</p>
+<div class="file-picker"><label for="tactic-select">보관된 전술 보기</label><select id="tactic-select" disabled></select></div>
+<p id="tactic-summary" class="notice" hidden></p>
+<div class="squad-tabs" role="group" aria-label="전술 자료"><button id="tactic-view-roles" class="secondary selected">자리·역할</button><button id="tactic-view-instructions" class="secondary">팀 지침</button></div>
+<div id="tactic-instructions" hidden><p id="instruction-message" class="muted">팀 지침을 아직 불러오지 않았습니다.</p><div class="tactic-phases"><section><h4>공 소유 시</h4><div class="table-wrap"><table><thead><tr><th>팀 지침</th><th>설정</th></tr></thead><tbody id="instruction-ip-rows"></tbody></table></div></section><section><h4>공 미소유 시</h4><div class="table-wrap"><table><thead><tr><th>팀 지침</th><th>설정</th></tr></thead><tbody id="instruction-oop-rows"></tbody></table></div></section></div><p class="muted">수집한 전술에 저장된 지침입니다. 경기 중 임시 변경은 별도 확인이 필요합니다. 미확인 값은 원문 코드로 보관합니다.</p></div>
+<div id="tactic-roles" class="tactic-phases"><section><h4>공 소유 시</h4><div class="table-wrap"><table><thead><tr><th>자리</th><th>역할</th><th>선수</th><th>역할 적합도</th></tr></thead><tbody id="tactic-ip-rows"></tbody></table></div></section><section><h4>공 미소유 시</h4><div class="table-wrap"><table><thead><tr><th>자리</th><th>역할</th><th>선수</th><th>역할 적합도</th></tr></thead><tbody id="tactic-oop-rows"></tbody></table></div></section></div>
+<p id="lineup-message" class="muted"></p><div class="bench"><h4>교체 명단</h4><ol id="tactic-bench"></ol></div>
+<p class="muted">목록 선택은 저장된 전술을 보는 동작이며 게임의 전술을 변경하지 않습니다. 선발 명단은 게임의 전술 묶음에 저장된 팀 명단(공 소유 시 자리 순서)입니다. 공 미소유 시 선수는 전술의 자리 대응표가 순번 그대로일 때(게임 화면 대조 확인) 표시하며, 그 밖의 경우는 * 로 확인 전임을 표시합니다. 역할 적합도는 그 역할의 핵심 능력치 평균(핵심), 보조 능력치 평균(보조), 그 자리 숙련도(숙련)를 각각 1~20으로 보여 주는 Analyzer 계산입니다. 가중치를 합친 점수가 아니며 게임의 별점이 아닙니다. 역할별 능력치 목록은 SI 커뮤니티의 FM26 Roles &amp; Attributes 정리(C1)를 기준으로 하며 FM27은 간접 검증 상태입니다(FM27 화면으로 확인한 역할은 행 설명에 표시). 행에 마우스를 올리면 약한 핵심 능력치 두 개가 보입니다.</p>
+<details class="sub-details"><summary>수집한 역할 코드·팀 지침 원문</summary><pre id="tactic-raw"></pre></details>
+</section>
+<section id="panel-matches" class="panel" role="tabpanel" aria-labelledby="tab-matches" hidden>
+<div class="section-head"><div><p class="eyebrow">FIRST TEAM · MATCH STATS</p><h3>경기별 선수 기록</h3><p>우리 1군 경기가 끝나면 자동으로 저장합니다(게임 메모리를 3초마다 읽기만 함). 놓친 경기는 게임에서 경기 보고서를 연 뒤 버튼으로 수집할 수 있습니다.</p></div><button id="matches">게임의 최근 경기 기록 수집·저장</button></div>
+<p id="match-message" class="muted" role="status" aria-live="polite">저장된 경기 기록이 없습니다.</p>
+<div class="file-picker"><p id="match-auto" class="muted">자동 수집 상태를 확인하는 중입니다.</p><button id="match-auto-toggle" class="secondary">자동 수집 끄기</button></div>
+<div class="file-picker"><label for="match-season">시즌</label><select id="match-season" disabled></select><label for="match-select">보관된 경기</label><select id="match-select" disabled></select></div>
+<div class="squad-tabs" role="group" aria-label="경기 기록 범위"><button id="match-scope-match" class="secondary selected">경기별</button><button id="match-scope-season" class="secondary">시즌 합계</button></div>
+<div id="match-season-view" hidden><p id="season-total-message" class="notice"></p><div class="table-wrap match-table"><table><thead><tr><th>선수</th><th>출전(선발)</th><th>출전 시간</th><th>득점</th><th>도움</th><th>평균 평점</th><th>슈팅(유효)</th><th>xG</th><th>xA</th><th>패스 성공/시도</th><th>중요 패스</th><th>태클 성공/시도</th><th>가로채기</th><th>경고</th><th>이동 거리</th></tr></thead><tbody id="season-total-rows"></tbody></table></div><p class="muted">보관된 경기 기록만 합산합니다(수집하지 않은 경기는 빠짐). 출전은 이동 거리가 있는 경기, 출전 시간은 교체 분으로 계산(퇴장 미반영), 평균 평점은 경기 평점의 단순 평균이며 게임 표시값이 아닙니다.</p></div>
+<div id="match-single-view">
+<p id="match-summary" class="notice" hidden></p>
+<div class="squad-tabs" role="group" aria-label="경기 기록 보기"><button id="match-view-main" class="secondary selected">주요 기록</button><button id="match-view-all" class="secondary">전체 항목</button></div>
+<p id="match-sendoffs" class="muted" hidden></p>
+<p id="match-injuries" class="muted" hidden></p>
+<section id="match-team" hidden><h4>팀 기록</h4><div class="table-wrap team-stats"><table><thead><tr><th id="match-team-home">홈</th><th>항목</th><th id="match-team-away">원정</th></tr></thead><tbody id="match-team-rows"></tbody></table></div><p class="muted">선수 기록 합계로 계산합니다(게임 경기 보고서와 대조). 점유율은 게임에 별도 값이 없어 팀 패스 성공 수 비율로 계산합니다(4경기 화면 일치). 코너킥은 0.21.2 이후 수집한 경기에만 표시됩니다. 퇴장·평균 평점은 아직 표시하지 않습니다.</p></section>
+<section id="match-tactic" hidden><h4>사용 전술</h4><p id="match-tactic-summary" class="muted"></p><div id="match-tactic-body" class="tactic-phases" hidden><section><h4>공 소유 시</h4><div class="table-wrap"><table><thead><tr><th>자리</th><th>역할</th><th>선수</th></tr></thead><tbody id="match-tactic-ip"></tbody></table></div></section><section><h4>공 미소유 시</h4><div class="table-wrap"><table><thead><tr><th>자리</th><th>역할</th><th>선수</th></tr></thead><tbody id="match-tactic-oop"></tbody></table></div></section></div><details id="match-tactic-instructions-box" class="sub-details" hidden><summary>팀 지침</summary><dl id="match-tactic-instructions" class="attribute-grid"></dl></details></section>
+<section id="match-passmap" hidden><h4>패스맵</h4>
+<label id="passmap-team-choice" hidden>표시 팀 <select id="passmap-team"><option value="own">우리 팀</option><option value="opponent">상대 팀</option></select></label>
+<p id="passmap-message" class="muted"></p>
+<div id="passmap-body" class="passmap" hidden><svg id="passmap-svg" viewBox="-37 -56 74 112" role="img" aria-label="우리 팀 패스맵"></svg>
+<div><div class="table-wrap"><table><thead><tr><th>번호</th><th>선수</th><th>패스 성공률</th></tr></thead><tbody id="passmap-rows"></tbody></table></div>
+<p class="passmap-legend"><span class="lv0">드뭄</span><span class="lv1">비교적 잦음</span><span class="lv2">잦음</span><span class="lv3">매우 잦음</span></p>
+<p class="muted">게임 패스맵 화면의 값입니다. 위치는 평균 위치(위쪽이 공격 방향), 선은 준 선수에서 받은 선수 방향이며 색은 게임 범례 4단계입니다. 게임이 비율로만 넘겨 실제 패스 횟수는 없습니다.</p></div></div></section>
+<section><h4 id="match-own-title">우리 팀</h4><div class="table-wrap match-table"><table><thead id="match-own-head"></thead><tbody id="match-own-rows"></tbody></table></div></section>
+<section><h4 id="match-opp-title">상대 팀</h4><div class="table-wrap match-table"><table><thead id="match-opp-head"></thead><tbody id="match-opp-rows"></tbody></table></div></section>
+</div>
+<p class="muted">평점·이동 거리·xG/xA와 각 항목은 게임 경기 보고서 화면과 대조한 위치만 표시합니다(2027-12-07 경기 기준). 출전 시간은 교체 투입·교체 아웃 분(게임 화면 대조)으로 계산합니다. 퇴장은 아직 반영하지 않습니다. 경기 후 컨디션은 수집하지 않습니다. 같은 경기를 다시 수집해 값이 같으면 새로 저장하지 않습니다.</p>
+</section>
+<section id="panel-club" class="panel" role="tabpanel" aria-labelledby="tab-club" hidden>
+<div class="section-head"><div><p class="eyebrow">CLUB</p><h3 id="club-title">구단 정보</h3><p id="club-message" class="muted" role="status" aria-live="polite">저장된 구단 정보가 없습니다. 구단 정보 수집을 눌러 주세요.</p></div><button id="club-collect">구단 정보 수집·저장</button></div>
+<p id="fresh-club" class="muted" role="status" hidden></p>
+<div id="club-body" hidden>
+<button id="club-own" class="secondary" type="button" hidden>우리 구단으로 돌아가기</button>
+<div class="club-cards"><div class="club-card"><h4>재정</h4><dl id="club-finance"></dl></div><div class="club-card"><h4>평판·관중</h4><dl id="club-crowd"></dl></div><div class="club-card"><h4>시설 (1–20)</h4><dl id="club-facilities"></dl></div></div>
+<h4 id="club-league-title">리그 구단 비교</h4><p class="muted">구단을 누르면 위에 그 구단의 정보가 나옵니다. 표 제목을 누르면 정렬합니다.</p>
+<div class="table-wrap roster-table"><table><thead><tr id="club-head"></tr></thead><tbody id="club-rows"></tbody></table></div>
+<h4>우리 구단 변화</h4><div class="table-wrap roster-table"><table><thead><tr><th>게임 날짜</th><th>잔고</th><th>이적 예산</th><th>급료 총액 / 주</th><th>주급 예산 / 주</th><th>평판</th><th>평균 관중</th></tr></thead><tbody id="club-history"></tbody></table></div>
+<p class="muted">원화는 게임과 같은 환율(1£=1,837.825원)로 계산합니다. 같은 게임 날짜에 다시 수집하면 그날 자료를 새 값으로 바꿉니다.</p>
+</div>
+</section>
+<section id="panel-players" class="panel" role="tabpanel" aria-labelledby="tab-players" hidden>
+<div class="section-head"><div><p class="eyebrow">WORLD · PLAYER SEARCH</p><h3>선수 검색</h3><p>게임에 불러온 모든 선수를 찾습니다. 버튼을 누를 때만 게임에서 읽으며 이 파일의 최신 자료만 보관합니다. 스카우트하지 않은 선수도 실제 값이 나옵니다. 여자 축구 선수는 우리 팀이 남자 팀이면 제외합니다.</p></div><button id="players-collect">전체 선수 수집·저장</button></div>
+<p id="fresh-players" class="muted" role="status" hidden></p>
+<p id="players-message" class="muted" role="status" aria-live="polite">전체 선수를 아직 수집하지 않았습니다.</p>
+<form id="players-form" class="search-form">
+<div class="search-grid">
+<label>이름<input id="ps-name" type="search" autocomplete="off"></label>
+<label>구단<input id="ps-club" type="search" autocomplete="off"></label>
+<label>리그<input id="ps-league" type="search" list="ps-leagues" autocomplete="off"></label>
+<label>국적<input id="ps-nation" type="search" list="ps-nations" autocomplete="off"></label>
+<div class="search-range"><span>나이</span><input id="ps-min-age" type="number" min="10" max="60" aria-label="최소 나이"><i>~</i><input id="ps-max-age" type="number" min="10" max="60" aria-label="최대 나이"></div>
+<div class="search-range"><span>CA</span><input id="ps-min-ca" type="number" min="1" max="200" aria-label="최소 CA"><i>~</i><input id="ps-max-ca" type="number" min="1" max="200" aria-label="최대 CA"></div>
+<div class="search-range"><span>PA</span><input id="ps-min-pa" type="number" min="1" max="200" aria-label="최소 PA"><i>~</i><input id="ps-max-pa" type="number" min="1" max="200" aria-label="최대 PA"></div>
+<div class="search-range"><span>몸값(억원)</span><input id="ps-min-value" type="number" min="0" step="any" aria-label="최소 몸값 억원"><i>~</i><input id="ps-max-value" type="number" min="0" step="any" aria-label="최대 몸값 억원"></div>
+<label>주급 최대(만원)<input id="ps-max-wage" type="number" min="0" step="any"></label>
+<label>계약<select id="ps-contract-state"><option value="">전체</option><option value="free">자유계약</option><option value="expired">만료</option><option value="6m">계약만료 (6개월 이내)</option><option value="12m">계약만료 (1년 이내)</option></select></label>
+<label>계약 만료 이전<input id="ps-contract" type="date"></label>
+<label>주발<select id="ps-foot"><option value="">전체</option><option value="left">왼발</option><option value="right">오른발</option><option value="both">양발 (둘 다 15 이상)</option></select></label>
+<label>소속<select id="ps-status"><option value="">전체</option><option value="club">소속 있음</option><option value="free">소속 없음</option><option value="loan">임대 중</option></select></label>
+</div>
+<div id="ps-positions" class="chips" role="group" aria-label="포지션 (숙련도 15 이상)"></div>
+<div class="search-attrs"><label>능력치 조건<select id="ps-attr"></select></label><select id="ps-attr-op" aria-label="이상 또는 이하"><option value="&gt;=">이상</option><option value="&lt;=">이하</option></select><input id="ps-attr-value" type="number" min="1" max="20" value="15" aria-label="능력치 값"><button id="ps-attr-add" type="button" class="secondary">조건 추가</button><div id="ps-attrs" class="chips"></div></div>
+<div class="search-actions"><label class="search-check"><input id="ps-own" type="checkbox"> 우리 구단 포함</label><label>정렬<select id="ps-sort"></select></label><select id="ps-order" aria-label="정렬 순서"><option value="desc">높은 순</option><option value="asc">낮은 순</option></select><button id="ps-search" type="submit">검색</button><button id="ps-reset" type="button" class="secondary">조건 지우기</button></div>
+</form>
+<datalist id="ps-leagues"></datalist><datalist id="ps-nations"></datalist>
+<p id="ps-count" class="notice" role="status" aria-live="polite" hidden></p>
+<div class="table-wrap roster-table"><table><thead><tr id="ps-head"></tr></thead><tbody id="ps-rows"></tbody></table></div>
+<div class="search-pages"><button id="ps-prev" class="secondary" type="button" disabled>이전</button><span id="ps-page"></span><button id="ps-next" class="secondary" type="button" disabled>다음</button></div>
+<p class="muted">포지션은 숙련도 15 이상, 능력치는 1–20입니다. 몸값은 게임의 예상치이며 실제 이적료가 아닙니다. 원화는 1£=1,837.825원으로 계산합니다. 시즌 기록은 공식전 합계입니다.</p>
+</section>
+<section id="panel-transfers" class="panel" role="tabpanel" aria-labelledby="tab-transfers" hidden>
+<div class="section-head"><div><p class="eyebrow">CLUB · TRANSFERS</p><h3>이적 기록</h3><p>게임의 이적 관리자에서 우리 구단이 출발 또는 도착인 이적을 읽어 파일별로 저장합니다. 게임 시작 이후 이적만 있으며, 시작 전 데이터베이스 이적은 게임 목록에 없어 포함되지 않습니다.</p></div><button id="transfers">게임의 이적 기록 수집·저장</button></div>
+<p id="fresh-transfers" class="muted" role="status" hidden></p>
+<p id="transfer-message" class="muted" role="status" aria-live="polite">저장된 이적 기록이 없습니다.</p>
+<div class="file-picker"><label for="transfer-season">시즌</label><select id="transfer-season" disabled></select></div>
+<p id="transfer-summary" class="notice" hidden></p>
+<section><h4 id="transfer-in-title">영입</h4><div class="table-wrap"><table><thead><tr><th>날짜</th><th>선수</th><th>이전</th><th>금액</th><th>원값(£)</th></tr></thead><tbody id="transfer-in-rows"></tbody></table></div></section>
+<section><h4 id="transfer-out-title">방출</h4><div class="table-wrap"><table><thead><tr><th>날짜</th><th>선수</th><th>이적</th><th>금액</th><th>원값(£)</th></tr></thead><tbody id="transfer-out-rows"></tbody></table></div></section>
+<p class="muted">금액은 게임 원값(£)이고, 원화는 대시보드 공통 환율(1£=1,837.825원, 만원 버림)로 계산합니다. 괄호 금액은 추가 조항 포함으로 보이는 세 번째 금액 값이며, 의미가 확정되지 않았습니다. 임대는 레코드의 임대 바이트로 구분합니다(관측 10건 일치). 시즌은 6월 기준 추정입니다.</p>
+</section>
+<section id="panel-live" class="panel" role="tabpanel" aria-labelledby="tab-live" hidden>
+<div class="section-head"><div><p class="eyebrow">LIVE MATCH · PLUGIN</p><h3>실시간 경기</h3><p>게임에 설치한 FM27LiveMatchBridge 플러그인이 경기 진행 중 5초마다 보내는 경기 시간·점수·팀 통계·하이라이트 중 선수 위치입니다. 선수와 공의 전체 위치는 분석기가 경기 중 게임 메모리에서 읽습니다(읽기 전용).</p></div></div>
+<div class="file-picker"><label for="live-season">시즌</label><select id="live-season"></select><label for="live-select">경기</label><select id="live-select"></select></div>
+<p id="live-status" class="muted" role="status" aria-live="polite">실시간 경기 기록을 아직 불러오지 않았습니다.</p>
+<p id="live-positions" class="muted" hidden></p>
+<div id="live-body" hidden>
+<div class="live-score"><span id="live-home" class="live-team"></span><strong id="live-goals"></strong><span id="live-away" class="live-team"></span><span id="live-clock" class="live-clock"></span></div>
+<section id="live-now" hidden><h4>실시간 경기장 <span id="live-now-time" class="muted"></span></h4><svg id="live-now-pitch" viewBox="-2 -2 109 72" role="img" aria-label="지금 경기의 선수와 공 위치"></svg>
+<p class="muted">게임 화면보다 약 0.5초 늦게 따라갑니다. 하이라이트 사이에도 움직이며 홈 파랑·원정 주황, 흰 점은 공입니다(흐리면 앞뒤 위치를 이은 것). 게임이 빠르게 넘어가는 동안에는 일부 순간만 보입니다.</p></section>
+<div class="live-grid"><section><h4>팀 통계</h4><div class="table-wrap team-stats"><table><thead><tr><th id="live-stat-home">홈</th><th>항목</th><th id="live-stat-away">원정</th></tr></thead><tbody id="live-stat-rows"></tbody></table></div></section>
+<section><h4>흐름</h4><svg id="live-chart" viewBox="0 0 420 260" role="img" aria-label="xG와 점유율 흐름"></svg><p class="muted">위: 누적 xG, 아래: 홈 점유율(%)·50% 기준선. 가로축은 경기 분.</p>
+<div id="live-last"><h4>위치 <span id="live-pos-time" class="muted"></span></h4><svg id="live-pitch" viewBox="-2 -2 109 72" role="img" aria-label="선수 위치"></svg><p class="muted">하이라이트 재생 중 보낸 마지막 위치입니다(홈 파랑·원정 주황, 흰 점은 공). 벤치 쪽 선수는 뺐습니다. 하이라이트 사이에는 위치가 갱신되지 않습니다.</p></div></section></div>
+<section id="live-squad" hidden><h4>우리 선수 <span id="live-squad-time" class="muted"></span></h4>
+<p class="muted">벤치는 아직 출전하지 않은 경기 후보입니다. 교체 아웃 선수의 컨디션·평점은 경기장에서 마지막으로 확인한 값입니다. 기록이 없으면 —로 표시합니다.</p>
+<div class="table-wrap live-squad"><table><thead><tr><th>번호</th><th>선수</th><th>포지션</th><th>컨디션</th><th>평점</th><th>출전</th></tr></thead><tbody id="live-squad-rows"></tbody></table></div>
+<p class="muted">경기 화면 선수 목록과 같은 자료입니다(플러그인 1.5.0 이후). 포지션은 게임이 주지 않아, 선수 목록 순서(경기 화면처럼 자리 순)와 실시간 전술의 마지막 배치로 붙였습니다. 교체 아웃 선수의 컨디션·평점은 받을 수 없습니다.</p></section>
+<section id="live-brief" class="live-brief" hidden><h4>경기 요약 <span class="muted">자동 · AI 아님</span></h4>
+<p id="live-brief-head" class="live-brief-head"></p>
+<ul id="live-brief-lines"></ul>
+<div class="table-wrap"><table><thead><tr><th>구간</th><th>시작 계기</th><th>이 구간 기록</th></tr></thead><tbody id="live-brief-segments"></tbody></table></div>
+<p class="muted">점수와 수치는 우리 팀이 앞입니다(우리 팀을 확인하지 못한 경기는 홈이 앞). 구간은 후반 시작·교체·전술 변경·퇴장에서 나누고 3분 안의 변경은 하나로 묶습니다. 통계가 1분 안팎 간격이라 구간 수치는 조금 어긋날 수 있습니다. 교체나 전술 때문에 흐름이 바뀌었다는 뜻은 아닙니다.</p></section>
+<section id="live-timeline" hidden><h4>타임라인 <span class="muted">최신이 위</span></h4>
+<div class="live-tl-tabs"><button id="live-tl-all" type="button" class="live-tl-tab" aria-pressed="true">전체</button><button id="live-tl-goal" type="button" class="live-tl-tab" aria-pressed="false">골·카드</button><button id="live-tl-sub" type="button" class="live-tl-tab" aria-pressed="false">교체·부상</button><button id="live-tl-tactic" type="button" class="live-tl-tab" aria-pressed="false">전술</button><button id="live-tl-shot" type="button" class="live-tl-tab" aria-pressed="false">슈팅</button><button id="live-tl-flow" type="button" class="live-tl-tab" aria-pressed="false">흐름</button></div>
+<div id="live-tactics" hidden>
+<div id="live-tactic-sides"></div>
+<p class="muted" id="live-tactic-note"></p>
+</div>
+<ol id="live-tl-list" class="live-tl-list"></ol>
+<p class="muted">골·카드·교체·부상·슈팅은 게임 해설 사건(플러그인 1.2.0)에서, 흐름은 약 10분마다 팀 통계에서 만듭니다. 시간은 재생이 사건에 닿은 시점이라 빠른 진행 중에는 1분 안팎 차이가 날 수 있습니다. 슈팅 xG는 같은 팀 슈팅 기록 중 시간이 가장 가까운 단일 슈팅의 값이며 없으면 비웁니다. 점유는 그 구간 값입니다. 수비 라인처럼 위치가 필요한 항목은 하이라이트 밖 위치가 없어 넣지 않았습니다.</p></section>
+<section id="live-scenes" hidden><h4>주요 장면 <span id="live-sc-count" class="muted"></span></h4>
+<div id="live-sc-list" class="live-sc-list"></div>
+<div id="live-sc-player" class="live-sc-player" hidden>
+<p><span id="live-sc-tag" class="live-sc-tag" hidden></span> <strong id="live-sc-title"></strong> <span id="live-sc-outside" class="live-sc-outside" hidden>하이라이트 밖</span> <span id="live-sc-time" class="muted"></span></p>
+<p id="live-sc-text" hidden></p><p id="live-sc-people" class="muted" hidden></p>
+<svg id="live-sc-pitch" viewBox="-2 -2 109 72" role="img" aria-label="장면 재생"></svg>
+<div id="live-sc-space-info" class="live-sc-space" hidden><p id="live-sc-space-text"></p><p class="muted">색이 진할수록 그 팀이 먼저 도착할 공간이고, 색이 없는 곳은 비슷한 공간입니다. 선수 위치와 움직임으로 추정하며 오프사이드, 선수별 주력, 공이 가는 시간은 넣지 않았습니다.</p></div>
+<div class="live-sc-controls"><button id="live-sc-play" type="button">재생</button><button id="live-sc-restart" type="button">처음</button>
+<label>속도 <select id="live-sc-speed"><option value="0.25">0.25배</option><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select></label> <label>18구역 <select id="live-sc-zones"><option value="own" selected>우리 공격 기준</option><option value="opp">상대 공격 기준</option><option value="off">끄기</option></select></label> <label><input id="live-sc-space" type="checkbox"> 공간 지배</label> <span id="live-sc-zone" class="muted"></span>
+<input id="live-sc-seek" type="range" min="0" max="0" value="0" step="1" aria-label="장면 위치"></div>
+<ol id="live-sc-events" class="live-sc-events"></ol></div>
+<p class="muted">제목과 설명은 해설 사건과 슈팅 기록으로 자동 작성합니다(AI 아님). xG 0.30 이상이면 놓친 기회·위기로 표시합니다. 역습 같은 공격 방식은 아직 분류하지 않습니다. 18구역은 고른 팀의 공격 방향 기준 번호입니다(1~3 자기 골문 앞, 16~18 상대 골문 앞). 방향은 게임 값이 아니라 양쪽 골문에 가장 가까운 선수의 팀으로 정합니다.</p>
+<p class="muted">'하이라이트 밖'은 게임이 보여주지 않은 좋은 기회(xG 0.20 이상)·퇴장·부상 장면입니다. 선수와 공 위치는 경기 중 분석기가 게임에서 직접 읽어 저장한 것입니다(0.59.0부터, 2초 이하로 빠진 부분은 앞뒤를 이어 채움). 이어 채운 공은 흐리게 보이며 보통 2m, 가끔 6m 넘게 다를 수 있습니다. 공을 80% 이상 알지 못하는 장면은 ELEVENFORM이 이 PC에 저장한 경기 파일을 쓰고, 둘 다 없으면 나오지 않습니다. ELEVENFORM 파일에는 공 위치가 대부분 없어, 공을 다룬 두 선수 사이를 이은 추정 위치를 점선 원으로 표시합니다(오차 보통 3m, 더 클 수 있음). 추정할 수 없으면 공을 표시하지 않습니다.</p>
+<p class="muted">나머지는 게임이 하이라이트로 보여준 장면입니다(플러그인 1.3.0, 다시 보기 제외). 위치는 약 0.1초 간격이며 홈 파랑·원정 주황, 흰 점은 공(꼬리는 최근 1초)입니다. 사건은 같은 시간대의 타임라인 항목이고 재생이 그 시점에 닿으면 강조됩니다. 타임라인의 "장면" 버튼으로도 열 수 있습니다.</p></section>
+<section id="live-shots" hidden><h4>슈팅</h4><div class="live-grid"><div><p id="live-shots-home-total" class="muted"></p><div class="table-wrap"><table><thead><tr><th>시간</th><th>종류</th><th>xG</th><th>결과</th></tr></thead><tbody id="live-shots-home"></tbody></table></div></div>
+<div><p id="live-shots-away-total" class="muted"></p><div class="table-wrap"><table><thead><tr><th>시간</th><th>종류</th><th>xG</th><th>결과</th></tr></thead><tbody id="live-shots-away"></tbody></table></div></div></div>
+<p class="muted">† 팀 통계나 경기 이벤트로 보완한 기록입니다. 행에 마우스를 올리면 근거와 소수점 네 자리 xG가 표시됩니다. 선수명이 있는 행은 슈팅 이벤트 시각을 사용합니다. 그 외에는 팀 통계 반영 시각(빠른 진행 시 약 2분 오차) 또는 슈팅맵 반영 시각(*)입니다. 개별 xG와 구역 합계가 한 가지 방식으로만 일치할 때 합산 기록을 분리합니다. 연결하지 못한 종류와 결과는 팀별 미배정 합계에서 확인하세요.</p></section>
+</div>
+<p class="muted">상대·장소는 선택한 파일의 경기 일정에서 같은 날짜 경기로 찾습니다. 기록은 data/live 폴더에 세이브·시즌별로 나눠 경기마다 파일로 저장되며(DB 미사용, 시즌은 6월 15일 기준), 다시 보기·리플레이는 기록하지 않습니다. 위치를 읽은 경기는 끝난 뒤 같은 폴더의 replays에 경기마다 다시 보기 파일(html)로도 저장되며, 분석기 없이 더블클릭해서 볼 수 있습니다.</p>
+</section>
+<section id="panel-analysis" class="panel" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+<div class="section-head"><div><p class="eyebrow">MATCH ANALYSIS</p><h3>경기 분석</h3><p>경기 중 저장한 선수와 공의 위치로 두 팀의 대형과 패스, 압박을 계산합니다. 게임을 다시 읽지 않습니다.</p></div></div>
+<div class="squad-tabs" role="group" aria-label="분석 범위"><button id="an-mode-one" class="secondary selected" type="button" aria-pressed="true">한 경기</button><button id="an-mode-trend" class="secondary" type="button" aria-pressed="false">여러 경기 추세</button></div>
+<div id="an-one">
+<div class="file-picker"><label for="an-season">시즌</label><select id="an-season"></select><label for="an-select">경기</label><select id="an-select"></select></div>
+<p id="an-status" class="muted" role="status" aria-live="polite">경기를 아직 불러오지 않았습니다.</p>
+<p id="an-warning" class="notice warning" hidden></p>
+<div id="an-body" hidden>
+<div class="squad-tabs" role="group" aria-label="분석 종류"><button id="an-view-shape" class="secondary selected" aria-pressed="true">대형</button><button id="an-view-passes" class="secondary" aria-pressed="false">패스·압박</button><button id="an-ai" class="secondary" type="button" title="AI 분석 탭에 이 경기에 대한 질문을 넣습니다. 바로 실행하지 않습니다.">이 경기를 AI로 분석</button></div>
+<div class="file-picker"><label for="an-period">시간</label><select id="an-period"></select></div>
+<div id="an-shape">
+<div class="file-picker"><label for="an-phase">상황</label><select id="an-phase"><option value="all">전체</option><option value="us">우리가 공을 가졌을 때</option><option value="them">상대가 공을 가졌을 때</option></select><label for="an-team">팀</label><select id="an-team"><option value="both">양 팀</option><option value="us">우리 팀</option><option value="them">상대 팀</option></select><label class="an-check"><input type="checkbox" id="an-subs"> 교체 선수 포함</label></div>
+<div class="an-grid"><div><h4>평균 위치</h4><svg id="an-pitch" class="an-pitch" viewBox="-2 -2 109 72" role="group" aria-label="선수 평균 위치"></svg><p id="an-legend" class="an-legend"></p><p id="an-pitch-note" class="muted"></p></div>
+<div id="an-map-box"><h4>선수 히트맵 <select id="an-player" aria-label="히트맵 선수"></select></h4><svg id="an-map" class="an-pitch" viewBox="-2 -2 109 72" role="img" aria-label="선수가 머문 곳"></svg><p id="an-map-note" class="muted"></p></div></div>
+<h4>팀 대형</h4>
+<div class="table-wrap an-shape"><table><thead><tr><th rowspan="2">항목</th><th colspan="2" id="an-own-name"></th><th colspan="2" id="an-other-name"></th></tr><tr><th>공 있을 때</th><th>공 없을 때</th><th>공 있을 때</th><th>공 없을 때</th></tr></thead><tbody id="an-shape-rows"></tbody></table></div>
+<p id="an-facts" class="muted"></p>
+<h4>선수별</h4>
+<div class="table-wrap an-players"><table><thead><tr><th>선수</th><th>번호</th><th>출전</th><th>뛴 거리</th><th>평균 위치 (자기 골라인에서 · 좌우)</th></tr></thead><tbody id="an-player-rows"></tbody></table></div>
+<p class="muted">골키퍼를 뺀 선수로 계산하며 값은 중앙값입니다. 공을 가진 팀은 공에서 1.5m 안에 가장 가까운 선수로 판단하므로 볼 경합 때는 틀릴 수 있습니다. 수비 라인은 뒤쪽 두 번째와 세 번째 선수의 평균으로 추정합니다. 공이 멈춘 시간은 평균 위치·히트맵·대형에서 제외하고, 출전 시간과 뛴 거리에는 포함합니다.</p>
+</div>
+<div id="an-passes" hidden>
+<p id="an-pass-missing" class="notice warning" hidden>패스는 모든 순간이 기록된 경기에서만 계산합니다(2029-02-24 경기부터). 이 경기는 게임이 계산한 압박 강도만 표시합니다.</p>
+<div id="an-pass-body">
+<div class="file-picker"><label for="an-pass-team">팀</label><select id="an-pass-team"><option value="us">우리 팀</option><option value="them">상대 팀</option></select><label for="an-pass-min">연결 표시</label><select id="an-pass-min"><option value="3">3회 이상</option><option value="5" selected>5회 이상</option><option value="8">8회 이상</option><option value="12">12회 이상</option></select><label class="an-check"><input type="checkbox" id="an-pass-subs"> 교체 선수 포함</label></div>
+<h4>패스 연결망</h4><svg id="an-net" class="an-pitch an-net" viewBox="-2 -2 109 72" role="group" aria-label="패스 연결망"></svg><p id="an-net-note" class="muted"></p>
+<p id="an-pass-facts"></p>
+<div class="table-wrap an-players"><table><thead><tr><th>선수</th><th>성공/시도</th><th>성공률</th><th>받은 패스</th><th title="성공한 패스 한 번마다, 공보다 앞에 있다가 뒤로 처진 상대 선수 수의 합">지나친 상대</th><th>가장 많이 준 선수</th></tr></thead><tbody id="an-pass-rows"></tbody></table></div>
+<p class="muted">패스는 공의 방향이 선수 곁에서 바뀐 순간으로 찾아낸 값입니다. 세 경기에서 게임 기록과 비교하면 선수마다 성공 패스는 평균 2회, 시도는 3~4회 차이가 났습니다. "지나친 상대"는 성공한 패스로 공보다 뒤에 남게 된 상대 선수 수의 합입니다.</p>
+</div>
+<h4>압박 강도 (PPDA)</h4>
+<div class="table-wrap an-press"><table><thead><tr><th>시간</th><th id="an-press-own"></th><th id="an-press-other"></th></tr></thead><tbody id="an-press-rows"></tbody></table></div>
+<p class="muted">낮을수록 강하게 압박한 것입니다. 상대가 자기 진영 3분의 2 안에서 시도한 패스 수를 우리 수비 행동 수로 나눈 게임의 값이며, 시간대별 값은 경기 중 게임이 보여 준 값의 변화로 계산합니다. 15분 구간은 수비 행동이 몇 번뿐이라 크게 흔들릴 수 있습니다.</p>
+</div>
+</div></div>
+<div id="an-trend" hidden>
+<div class="file-picker"><label for="tr-season">시즌</label><select id="tr-season"></select><label for="tr-last">범위</label><select id="tr-last"><option value="0">모든 경기</option><option value="5">최근 5경기</option><option value="10">최근 10경기</option><option value="20">최근 20경기</option></select><label class="an-check"><input type="checkbox" id="tr-official"> 공식전만</label><label class="an-check"><input type="checkbox" id="tr-whole"> 빠짐없이 기록된 경기만</label></div>
+<p id="tr-status" class="muted" role="status" aria-live="polite"></p>
+<div id="tr-body" hidden>
+<div class="file-picker"><label for="tr-metric">그래프</label><select id="tr-metric"></select><button id="tr-ai" class="secondary" type="button" title="AI 분석 탭에 질문을 넣습니다. 바로 실행하지 않습니다.">추세를 AI로 분석</button></div>
+<h4 id="tr-title"></h4><p id="tr-legend" class="an-legend"></p>
+<div id="tr-scroll" class="table-wrap tr-chart"><svg id="tr-chart" role="group" aria-label="경기별 추세"></svg></div>
+<p id="tr-read" class="muted" aria-live="polite"></p>
+<div class="file-picker"><label for="tr-group">묶어서 비교</label><select id="tr-group"><option value="venue">홈 · 원정</option><option value="result">이긴 경기 · 못 이긴 경기</option><option value="tactic">사용 전술</option><option value="competition">대회</option><option value="recent">최근 5경기 · 그 전</option></select></div>
+<div class="table-wrap tr-table"><table><thead><tr id="tr-group-head"></tr></thead><tbody id="tr-group-rows"></tbody></table></div>
+<p class="muted">"경기별 흔들림"은 경기마다 값이 보통 얼마나 달라지는지(표준편차)입니다. 묶음 사이의 차이가 이보다 작거나 경기가 3개 미만이면 추세로 보기 어렵습니다. 차이가 있어도 상대 수준이나 점수 상황 때문일 수 있습니다.</p>
+<h4>경기별</h4>
+<div class="table-wrap tr-table"><table><thead><tr id="tr-match-head"></tr></thead><tbody id="tr-match-rows"></tbody></table></div>
+<p class="muted">폭·깊이·수비 라인은 경기 전체의 중앙값(m)이고, 라인은 자기 골문에서 잰 추정값입니다. 속이 빈 점과 △ 표시는 빠진 순간이 있는 경기라 실제와 다를 수 있고, 빠짐없는 경기와의 차이는 기록 방식 때문일 수 있습니다. 공 자료가 전후반 한쪽에만 있는 경기(▽)는 압박 강도와 점수를 뺀 평균에 넣지 않습니다. 전술은 경기 직후 저장한 선택 전술입니다.</p>
+</div></div>
+</section>
+<section id="panel-ai" class="panel" role="tabpanel" aria-labelledby="tab-ai" hidden>
+<div class="section-head"><div><p class="eyebrow">CLAUDE / GPT · ANALYSIS</p><h3>AI 분석</h3><p>선택한 AI에 질문, 첨부 이미지, 이어지는 대화와 조회한 저장 자료가 전송됩니다. 분석 기록은 이 PC에 파일별로 보관합니다(<code>data/fm27-ai-history.db</code>).</p></div><button id="ai-refresh" class="secondary" type="button">상태 새로고침</button></div>
+<div class="ai-provider"><label for="ai-provider">AI 선택</label><select id="ai-provider"><option value="claude">Claude</option><option value="gpt">GPT · ChatGPT</option></select></div>
+<div class="ai-options"><label for="ai-model">모델</label><select id="ai-model"><option value="sonnet">Claude Sonnet (최신) — 추천</option><option value="opus">Claude Opus (최신) — 깊은 분석, 사용량 많음</option><option value="haiku">Claude Haiku (최신) — 빠름, 사용량 적음</option><option value="fable">Claude Fable (최신) — 최상위, 사용량 가장 많음</option></select>
+<label for="ai-effort">추론 수준</label><select id="ai-effort"><option value="low">낮음</option><option value="medium" selected>중간</option><option value="high">높음</option><option value="xhigh">매우 높음</option><option value="max">최대</option></select></div>
+<p id="ai-status" class="muted" role="status" aria-live="polite">AI 연결 상태를 확인하지 않았습니다.</p>
+<p id="ai-usage" class="muted ai-usage" role="status" aria-live="polite" hidden></p>
+
+<div class="ai-provider"><label for="ai-report">분석 유형</label><select id="ai-report" aria-describedby="ai-report-note"></select></div>
+<p class="muted" id="ai-report-note"></p>
+<div class="ai-presets" role="group" aria-label="분석 예시"><button class="secondary" type="button" data-q="1군 선수단을 점검해 줘. 포지션별 뎁스, 약점, 계약·부상 위험, 영입이 필요한 포지션을 정리해 줘.">선수단 점검</button><button class="secondary" type="button" data-q="저장된 최근 경기들을 리뷰해 줘. 팀 기록과 선수별 기록으로 잘된 점, 문제점, 부진한 선수를 짚어 줘.">최근 경기 리뷰</button><button class="secondary" type="button" data-q="다음 경기를 준비해 줘. 상대와 일정, 순위, 최근 출전 시간·컨디션 자료를 보고 선발과 로테이션을 제안해 줘.">다음 경기 준비</button><button class="secondary" type="button" data-q="현재 선택 전술의 자리별 역할과 역할 적합도를 보고, 더 맞는 선수 배치나 역할 변경을 제안해 줘.">역할 배치 점검</button></div>
+<label for="ai-question" class="ai-label" id="ai-question-label">질문</label><textarea id="ai-question" rows="4" maxlength="4000" placeholder="예: 왼쪽 수비가 약한데 U21에서 올릴 선수가 있을까? (게임 화면 이미지는 Ctrl+V로 붙여 넣거나 아래 버튼으로 추가)"></textarea>
+<div class="file-picker"><input id="ai-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><button id="ai-image-add" class="secondary" type="button">이미지 추가</button><span id="ai-image-note" class="muted">이미지 최대 4장 · 1장 5MB 이하 · PNG·JPG·WebP · 기록에 미저장 (GPT는 실행 중 임시 파일 사용)</span></div>
+<div id="ai-images" class="ai-images"></div>
+<div class="ai-web"><label for="ai-web"><input id="ai-web" type="checkbox" aria-describedby="ai-web-note"> 웹 검색 허용</label><span id="ai-web-note" class="muted">AI가 필요할 때만 검색합니다. 검색어가 외부로 전송되고 답변 시간과 사용량이 늘 수 있습니다.</span></div>
+<p id="fresh-ai" class="muted" role="status" hidden></p>
+<div class="file-picker"><button id="ai-ask" type="button">분석</button><button id="ai-stop" class="secondary" type="button" disabled>중단</button><span id="ai-progress" class="muted"></span></div>
+<div class="file-picker"><label for="ai-history">저장된 분석</label><select id="ai-history" disabled><option value="">저장된 분석이 없습니다</option></select><button id="ai-followup" class="secondary" type="button" disabled>이어서 질문</button><button id="ai-history-delete" class="secondary" type="button" disabled>삭제</button></div>
+<p id="ai-followup-note" class="notice" hidden><span id="ai-followup-text"></span> <button id="ai-followup-clear" class="secondary" type="button">새 질문으로</button></p>
+<div id="ai-answer" class="ai-answer" aria-live="polite"></div>
+<p class="muted">선택한 계정의 사용 한도가 적용됩니다. 터미널에서 Claude는 <code>claude</code> 실행 후 <code>/login</code>, GPT는 <code>codex login</code>으로 로그인하세요.</p>
+</section>
+<details class="panel info-details"><summary>연결 기록·안내</summary>
+<div class="table-wrap"><table><thead><tr><th>확인 시각</th><th>결과</th><th>빌드</th><th>읽은 크기</th></tr></thead><tbody id="history"></tbody></table></div>
+<dl><dt>FM27 경로</dt><dd id="root"></dd><dt>저장 범위</dt><dd>파일 경로와 감독·구단의 내부 ID를 기준으로 자료를 구분합니다. 같은 이름의 선수나 같은 커리어의 다른 저장 파일을 합치지 않습니다. 선수단(1군·U21·U18)과 선수 시즌 통계, 1군 경기 일정·결과와 리그 순위표를 저장합니다. 전술은 전술 탭의 버튼으로 개별 수집합니다. 경기별 선수 기록은 연결 전입니다.</dd></dl></details>
+</main><footer>FM27 전용 · FM26 경기·선수단·전술 자료는 별도로 유지합니다.</footer>
+<dialog id="player-dialog" class="player-dialog" aria-labelledby="player-dialog-title">
+<div class="dialog-head"><h3 id="player-dialog-title">선수 상세</h3><button id="player-dialog-close" class="secondary" type="button">닫기</button></div>
+<div id="player-picker" class="file-picker"><label for="player-select">선수</label><select id="player-select" disabled></select></div>
+<p id="injury-summary" hidden></p><p id="profile-summary" hidden></p><p id="contract-summary" hidden></p>
+<section class="player-info"><h4>선수 정보</h4><dl id="player-info-fields" class="player-info-grid"></dl><h4>선호 플레이</h4><ul id="preferred-moves" class="preferred-moves"></ul></section>
+<p id="detail-message" class="muted">파일의 선수를 선택해 주세요.</p>
+<div class="ability-columns"><section class="ability-card"><h4>기술</h4><dl id="detail-fields"></dl></section><section class="ability-card"><h4>정신</h4><dl id="mental-fields"></dl></section><section class="ability-card"><h4>신체</h4><dl id="physical-fields"></dl></section><section class="ability-card"><h4>골키퍼</h4><dl id="goalkeeper-fields"></dl></section></div>
+<p id="hidden-message" class="muted"></p><dl id="hidden-fields" class="attribute-grid"></dl>
+<p id="position-message" class="muted"></p><dl id="position-fields" class="attribute-grid"></dl>
+</dialog>
+</body></html>
